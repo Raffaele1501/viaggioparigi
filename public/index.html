@@ -1,0 +1,922 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Parigi · Dicembre 2026</title>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --navy:   #1a1a2e;
+      --gold:   #c9a84c;
+      --cream:  #faf8f5;
+      --white:  #ffffff;
+      --text:   #1e1e2e;
+      --muted:  #8a8a9c;
+      --border: #e5e5ef;
+      --shadow: 0 2px 12px rgba(0,0,0,0.07);
+
+      --c-museo:      #3b82f6;
+      --c-ristorante: #f97316;
+      --c-monumento:  #c9a84c;
+      --c-shopping:   #ec4899;
+      --c-parco:      #22c55e;
+      --c-altro:      #8b5cf6;
+
+      --cal-hour: 72px;
+      --cal-start: 8;
+      --cal-end: 22;
+      --gutter: 52px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--cream);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    /* ── HEADER ── */
+    .site-header {
+      background: var(--navy);
+      color: white;
+      padding: 24px 24px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+    .site-header h1 {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.5rem;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .site-header h1 span { color: var(--gold); }
+    .header-meta { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .pill {
+      font-size: .78rem;
+      padding: 5px 12px;
+      border-radius: 50px;
+      white-space: nowrap;
+    }
+    .pill-dates {
+      background: rgba(201,168,76,.18);
+      color: var(--gold);
+      border: 1px solid var(--gold);
+    }
+    .pill-flight {
+      background: rgba(59,130,246,.18);
+      color: #93c5fd;
+      border: 1px solid rgba(59,130,246,.4);
+    }
+
+    /* ── CALENDAR WRAPPER ── */
+    .cal-outer {
+      background: var(--white);
+      border-radius: 12px;
+      margin: 20px 16px 0;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    /* Day headers */
+    .cal-heads {
+      display: grid;
+      grid-template-columns: var(--gutter) repeat(4, 1fr);
+      border-bottom: 1px solid var(--border);
+    }
+    .cal-heads .gutter-top { background: var(--white); }
+    .day-head {
+      padding: 10px 6px 8px;
+      text-align: center;
+      border-left: 1px solid var(--border);
+    }
+    .day-head .dow  { font-size: .68rem; font-weight: 600; text-transform: uppercase; letter-spacing: 1.2px; color: var(--muted); }
+    .day-head .dnum { font-size: 1.5rem; font-weight: 600; color: var(--navy); line-height: 1.1; }
+    .day-head .dmon { font-size: .72rem; color: var(--muted); margin-top: 2px; }
+
+    /* All-day row */
+    .cal-allday {
+      display: grid;
+      grid-template-columns: var(--gutter) repeat(4, 1fr);
+      border-bottom: 2px solid var(--border);
+      min-height: 36px;
+    }
+    .ad-label {
+      font-size: .62rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 4px 2px;
+      line-height: 1.3;
+    }
+    .ad-col {
+      border-left: 1px solid var(--border);
+      padding: 4px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .ad-event {
+      border-radius: 4px;
+      padding: 3px 7px;
+      font-size: .75rem;
+      font-weight: 600;
+      color: white;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      cursor: default;
+    }
+    .ad-event.user { cursor: pointer; }
+    .ad-event.user:hover { opacity: .85; }
+
+    /* Scrollable body */
+    .cal-body-scroll {
+      overflow-y: auto;
+      max-height: 540px;
+    }
+    .cal-body {
+      display: grid;
+      grid-template-columns: var(--gutter) repeat(4, 1fr);
+      position: relative;
+    }
+
+    /* Time labels column */
+    .time-col {
+      position: relative;
+      height: calc((var(--cal-end) - var(--cal-start)) * var(--cal-hour));
+    }
+    .time-label {
+      position: absolute;
+      right: 8px;
+      font-size: .68rem;
+      color: var(--muted);
+      transform: translateY(-50%);
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
+    /* Day columns */
+    .day-col {
+      position: relative;
+      border-left: 1px solid var(--border);
+      height: calc((var(--cal-end) - var(--cal-start)) * var(--cal-hour));
+    }
+    .hour-line {
+      position: absolute;
+      left: 0; right: 0;
+      height: 1px;
+      background: var(--border);
+      pointer-events: none;
+    }
+    .half-line {
+      position: absolute;
+      left: 0; right: 0;
+      height: 1px;
+      background: rgba(0,0,0,0.04);
+      pointer-events: none;
+    }
+
+    /* Events */
+    .cal-event {
+      position: absolute;
+      left: 3px;
+      right: 3px;
+      border-radius: 6px;
+      padding: 4px 7px;
+      color: white;
+      font-size: .75rem;
+      overflow: hidden;
+      cursor: default;
+      transition: filter .15s;
+      border: 1px solid rgba(255,255,255,.25);
+    }
+    .cal-event.user { cursor: pointer; }
+    .cal-event.user:hover { filter: brightness(.9); }
+    .cal-event .ev-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cal-event .ev-time { font-size: .68rem; opacity: .85; margin-top: 1px; }
+    .cal-event .ev-del {
+      position: absolute;
+      top: 3px; right: 4px;
+      background: rgba(0,0,0,.2);
+      border: none;
+      color: white;
+      border-radius: 3px;
+      cursor: pointer;
+      font-size: .65rem;
+      padding: 1px 4px;
+      display: none;
+    }
+    .cal-event.user:hover .ev-del { display: block; }
+
+    /* ── WISHLIST ── */
+    .wishlist-section {
+      margin: 24px 16px;
+      display: none;
+    }
+    .wishlist-section.visible { display: block; }
+    .wishlist-section h2 {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.2rem;
+      color: var(--navy);
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .wish-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      gap: 10px;
+    }
+    .wish-card {
+      background: white;
+      border-radius: 10px;
+      padding: 14px;
+      box-shadow: var(--shadow);
+      border-top: 3px solid var(--c-altro);
+      position: relative;
+      transition: transform .15s;
+    }
+    .wish-card:hover { transform: translateY(-2px); }
+    .wish-emoji { font-size: 1.4rem; margin-bottom: 6px; display: block; }
+    .wish-name { font-weight: 600; font-size: .9rem; color: var(--navy); margin-bottom: 2px; }
+    .wish-addr { font-size: .75rem; color: var(--muted); line-height: 1.3; }
+    .wish-del {
+      position: absolute; top: 8px; right: 8px;
+      background: none; border: none; cursor: pointer;
+      color: var(--muted); font-size: .8rem; opacity: .4; transition: opacity .15s;
+    }
+    .wish-del:hover { opacity: 1; color: #ef4444; }
+
+    /* ── FAB ── */
+    .fab {
+      position: fixed;
+      bottom: 28px; right: 24px;
+      width: 56px; height: 56px;
+      border-radius: 50%;
+      background: var(--navy);
+      color: white;
+      font-size: 1.6rem;
+      border: none;
+      cursor: pointer;
+      box-shadow: 0 4px 20px rgba(26,26,46,.4);
+      display: flex; align-items: center; justify-content: center;
+      transition: transform .2s, background .2s;
+      z-index: 40;
+    }
+    .fab:hover { transform: scale(1.08); background: #2d2d4e; }
+
+    /* ── MODAL ── */
+    .modal-overlay {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,.45);
+      z-index: 60;
+      display: none;
+      opacity: 0;
+      transition: opacity .2s;
+    }
+    .modal-overlay.open { display: flex; align-items: center; justify-content: center; }
+    .modal-overlay.shown { opacity: 1; }
+
+    .modal {
+      background: white;
+      border-radius: 16px;
+      width: min(560px, calc(100vw - 32px));
+      max-height: 90dvh;
+      overflow-y: auto;
+      box-shadow: 0 20px 60px rgba(0,0,0,.25);
+      padding: 24px;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .modal-close {
+      position: absolute; top: 16px; right: 16px;
+      background: var(--border); border: none; cursor: pointer;
+      border-radius: 50%; width: 28px; height: 28px;
+      font-size: .9rem; color: var(--muted);
+      display: flex; align-items: center; justify-content: center;
+      transition: background .15s;
+    }
+    .modal-close:hover { background: #ddd; }
+    .modal-title { font-weight: 600; font-size: 1rem; color: var(--navy); padding-right: 32px; }
+
+    /* Search box */
+    .search-wrap { position: relative; }
+    .search-input {
+      width: 100%;
+      padding: 11px 14px 11px 38px;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      font-family: 'Inter', sans-serif;
+      font-size: .93rem;
+      outline: none;
+      background: var(--cream);
+      color: var(--text);
+      transition: border-color .15s;
+    }
+    .search-input:focus { border-color: var(--gold); background: white; }
+    .search-icon {
+      position: absolute; left: 12px; top: 50%;
+      transform: translateY(-50%);
+      font-size: 1rem; pointer-events: none;
+    }
+
+    /* Results dropdown */
+    .search-results {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: var(--shadow);
+      display: none;
+      margin-top: 4px;
+    }
+    .search-results.open { display: block; }
+    .search-result {
+      padding: 10px 14px;
+      cursor: pointer;
+      border-bottom: 1px solid var(--border);
+      transition: background .1s;
+    }
+    .search-result:last-child { border-bottom: none; }
+    .search-result:hover { background: var(--cream); }
+    .sr-name { font-weight: 600; font-size: .88rem; color: var(--navy); }
+    .sr-addr { font-size: .78rem; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .search-empty { padding: 14px; text-align: center; color: var(--muted); font-size: .85rem; }
+
+    /* Place preview */
+    .place-preview { display: none; flex-direction: column; gap: 12px; }
+    .place-preview.open { display: flex; }
+    .place-info-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .place-name { font-family: 'Playfair Display', serif; font-size: 1.1rem; color: var(--navy); }
+    .place-addr { font-size: .8rem; color: var(--muted); margin-top: 3px; }
+    .place-gmaps {
+      flex-shrink: 0;
+      font-size: .78rem;
+      color: var(--c-museo);
+      text-decoration: none;
+      font-weight: 600;
+      white-space: nowrap;
+      padding: 4px 8px;
+      border: 1px solid currentColor;
+      border-radius: 6px;
+      transition: background .15s;
+    }
+    .place-gmaps:hover { background: rgba(59,130,246,.08); }
+
+    .map-frame {
+      width: 100%;
+      height: 200px;
+      border-radius: 10px;
+      border: none;
+    }
+
+    .place-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .btn-action {
+      padding: 11px 10px;
+      border-radius: 9px;
+      border: 1.5px solid var(--border);
+      background: white;
+      cursor: pointer;
+      font-family: 'Inter', sans-serif;
+      font-size: .82rem;
+      font-weight: 600;
+      color: var(--navy);
+      transition: all .15s;
+      text-align: center;
+    }
+    .btn-action:hover { background: var(--cream); border-color: #ccc; }
+    .btn-action.primary {
+      background: var(--navy);
+      color: white;
+      border-color: var(--navy);
+    }
+    .btn-action.primary:hover { background: #2d2d4e; }
+
+    /* Itinerary add form */
+    .iti-form { display: none; flex-direction: column; gap: 12px; }
+    .iti-form.open { display: flex; }
+    .iti-form-title { font-weight: 600; font-size: .88rem; color: var(--navy); }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .form-row.three { grid-template-columns: 2fr 1fr 1fr; }
+    .fg { display: flex; flex-direction: column; gap: 4px; }
+    .fg label { font-size: .72rem; font-weight: 600; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); }
+    .fg input, .fg select, .fg textarea {
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 11px;
+      font-family: 'Inter', sans-serif;
+      font-size: .88rem;
+      color: var(--text);
+      background: var(--cream);
+      outline: none;
+      transition: border-color .15s;
+    }
+    .fg input:focus, .fg select:focus, .fg textarea:focus {
+      border-color: var(--gold);
+      background: white;
+    }
+    .fg.full { grid-column: span 2; }
+    @media (max-width: 480px) { .form-row, .form-row.three { grid-template-columns: 1fr; } .fg.full { grid-column: span 1; } }
+
+    .btn-confirm {
+      padding: 12px;
+      background: linear-gradient(135deg, var(--navy), #2d2d4e);
+      color: white;
+      border: none;
+      border-radius: 9px;
+      font-family: 'Inter', sans-serif;
+      font-size: .9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity .15s;
+    }
+    .btn-confirm:hover { opacity: .9; }
+
+    /* ── TOAST ── */
+    .toast {
+      position: fixed; bottom: 24px; left: 50%;
+      transform: translateX(-50%) translateY(70px);
+      background: var(--navy); color: white;
+      padding: 10px 20px; border-radius: 50px;
+      font-size: .85rem; z-index: 999;
+      transition: transform .25s;
+      white-space: nowrap; pointer-events: none;
+    }
+    .toast.show { transform: translateX(-50%) translateY(0); }
+
+    /* ── HORIZONTAL SCROLL ON SMALL SCREENS ── */
+    @media (max-width: 600px) {
+      .cal-outer { margin: 12px 8px 0; overflow-x: auto; }
+      .cal-heads, .cal-allday, .cal-body { min-width: 520px; }
+    }
+  </style>
+</head>
+<body>
+
+<header class="site-header">
+  <h1>🗼 Parigi <span>· Dic 2026</span></h1>
+  <div class="header-meta">
+    <span class="pill pill-dates">18 — 21 Dicembre</span>
+    <span class="pill pill-flight">✈️ Roma 12:05 → Parigi 14:20 · 18 Dic</span>
+  </div>
+</header>
+
+<div class="cal-outer">
+
+  <!-- Day headers -->
+  <div class="cal-heads">
+    <div class="gutter-top"></div>
+    <div class="day-head"><div class="dow">Ven</div><div class="dnum">18</div><div class="dmon">Dic</div></div>
+    <div class="day-head"><div class="dow">Sab</div><div class="dnum">19</div><div class="dmon">Dic</div></div>
+    <div class="day-head"><div class="dow">Dom</div><div class="dnum">20</div><div class="dmon">Dic</div></div>
+    <div class="day-head"><div class="dow">Lun</div><div class="dnum">21</div><div class="dmon">Dic</div></div>
+  </div>
+
+  <!-- All-day row -->
+  <div class="cal-allday">
+    <div class="ad-label">tutto<br>il giorno</div>
+    <div class="ad-col" id="ad-2026-12-18"></div>
+    <div class="ad-col" id="ad-2026-12-19"></div>
+    <div class="ad-col" id="ad-2026-12-20"></div>
+    <div class="ad-col" id="ad-2026-12-21"></div>
+  </div>
+
+  <!-- Scrollable time grid -->
+  <div class="cal-body-scroll">
+    <div class="cal-body" id="cal-body">
+      <div class="time-col" id="time-col"></div>
+      <div class="day-col" id="dc-2026-12-18" data-date="2026-12-18"></div>
+      <div class="day-col" id="dc-2026-12-19" data-date="2026-12-19"></div>
+      <div class="day-col" id="dc-2026-12-20" data-date="2026-12-20"></div>
+      <div class="day-col" id="dc-2026-12-21" data-date="2026-12-21"></div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Wishlist -->
+<section class="wishlist-section" id="wishlist-section">
+  <h2>✨ Da Visitare</h2>
+  <div class="wish-grid" id="wish-grid"></div>
+</section>
+
+<div style="height: 100px"></div>
+
+<!-- FAB -->
+<button class="fab" id="fab-btn" title="Aggiungi un posto">+</button>
+
+<!-- Modal -->
+<div class="modal-overlay" id="modal-overlay">
+  <div class="modal" id="modal" onclick="event.stopPropagation()">
+    <button class="modal-close" id="modal-close">✕</button>
+    <div class="modal-title">Cerca un posto a Parigi</div>
+
+    <div class="search-wrap">
+      <span class="search-icon">🔍</span>
+      <input class="search-input" id="search-q" type="text"
+             placeholder="Es. Tour Eiffel, Sacré-Cœur, Le Marais…" autocomplete="off">
+    </div>
+    <div class="search-results" id="search-results"></div>
+
+    <div class="place-preview" id="place-preview">
+      <div class="place-info-row">
+        <div>
+          <div class="place-name" id="pl-name"></div>
+          <div class="place-addr" id="pl-addr"></div>
+        </div>
+        <a class="place-gmaps" id="pl-gmaps" href="#" target="_blank" rel="noopener">Google Maps ↗</a>
+      </div>
+
+      <iframe class="map-frame" id="pl-map" src="" loading="lazy" allowfullscreen></iframe>
+
+      <div class="place-actions" id="place-actions">
+        <button class="btn-action" id="btn-iti" onclick="showItiForm()">📅 Aggiungi all'itinerario</button>
+        <button class="btn-action primary" onclick="addWishlist()">✨ Wishlist</button>
+      </div>
+
+      <div class="iti-form" id="iti-form">
+        <div class="iti-form-title">Scegli giorno e orario</div>
+        <div class="form-row three">
+          <div class="fg">
+            <label>Giorno</label>
+            <select id="f-date">
+              <option value="2026-12-18">Ven 18 Dic – Arrivo</option>
+              <option value="2026-12-19">Sab 19 Dic</option>
+              <option value="2026-12-20">Dom 20 Dic</option>
+              <option value="2026-12-21">Lun 21 Dic</option>
+            </select>
+          </div>
+          <div class="fg">
+            <label>Dalle</label>
+            <input type="time" id="f-start">
+          </div>
+          <div class="fg">
+            <label>Alle</label>
+            <input type="time" id="f-end">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="fg">
+            <label>Categoria</label>
+            <select id="f-cat">
+              <option value="monumento">🏛️ Monumento</option>
+              <option value="museo">🖼️ Museo</option>
+              <option value="ristorante">🍽️ Ristorante</option>
+              <option value="shopping">🛍️ Shopping</option>
+              <option value="parco">🌿 Parco</option>
+              <option value="altro">📍 Altro</option>
+            </select>
+          </div>
+          <div class="fg">
+            <label>Note</label>
+            <input type="text" id="f-note" placeholder="opzionale…">
+          </div>
+        </div>
+        <button class="btn-confirm" onclick="confirmIti()">Aggiungi al calendario</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  /* ── CONSTANTS ── */
+  const START_H  = 8;
+  const END_H    = 22;
+  const PX_H     = 72;
+  const PX_M     = PX_H / 60;
+  const TOTAL_H  = (END_H - START_H) * PX_H;
+
+  const DAYS = ['2026-12-18','2026-12-19','2026-12-20','2026-12-21'];
+
+  const FIXED = [
+    {
+      id: '_flight', name: 'Arrivo a Parigi ✈️',
+      date: '2026-12-18', start_time: '14:20', end_time: '15:00',
+      category: 'altro', note: 'Roma 12:05 → Parigi 14:20', fixed: true,
+    },
+    {
+      id: '_louvre', name: 'Museo del Louvre',
+      date: '2026-12-19', start_time: '10:30', end_time: '12:30',
+      category: 'museo', note: '', fixed: true,
+    },
+    {
+      id: '_disney', name: 'Disneyland Paris 🎡',
+      date: '2026-12-20', start_time: null, end_time: null, allDay: true,
+      category: 'parco', note: 'Giornata intera', fixed: true,
+    },
+  ];
+
+  const CAT_COLOR = {
+    museo:'#3b82f6', ristorante:'#f97316', monumento:'#c9a84c',
+    shopping:'#ec4899', parco:'#22c55e', altro:'#8b5cf6',
+  };
+  const CAT_EMOJI = {
+    museo:'🖼️', ristorante:'🍽️', monumento:'🏛️',
+    shopping:'🛍️', parco:'🌿', altro:'📍',
+  };
+  const CAT_LABEL = {
+    museo:'Museo', ristorante:'Ristorante', monumento:'Monumento',
+    shopping:'Shopping', parco:'Parco', altro:'Altro',
+  };
+
+  /* ── BUILD GRID ── */
+  (function buildGrid() {
+    const timeCol = document.getElementById('time-col');
+    timeCol.style.height = TOTAL_H + 'px';
+    for (let h = START_H; h <= END_H; h++) {
+      const lbl = document.createElement('div');
+      lbl.className = 'time-label';
+      lbl.style.top = ((h - START_H) * PX_H) + 'px';
+      lbl.textContent = String(h).padStart(2,'0') + ':00';
+      timeCol.appendChild(lbl);
+    }
+    DAYS.forEach(d => {
+      const col = document.getElementById('dc-' + d);
+      col.style.height = TOTAL_H + 'px';
+      for (let h = START_H; h < END_H; h++) {
+        const hl = document.createElement('div');
+        hl.className = 'hour-line';
+        hl.style.top = ((h - START_H) * PX_H) + 'px';
+        col.appendChild(hl);
+        const half = document.createElement('div');
+        half.className = 'half-line';
+        half.style.top = ((h - START_H) * PX_H + PX_H / 2) + 'px';
+        col.appendChild(half);
+      }
+    });
+  })();
+
+  /* ── HELPERS ── */
+  function timeToY(t) {
+    const [h, m] = t.split(':').map(Number);
+    return ((h - START_H) * 60 + m) * PX_M;
+  }
+  function detectCat(cls, type) {
+    if (cls === 'tourism' && type === 'museum') return 'museo';
+    if (cls === 'amenity' && ['restaurant','cafe','bar','fast_food','pub'].includes(type)) return 'ristorante';
+    if (cls === 'shop' || type === 'mall') return 'shopping';
+    if (cls === 'leisure' && ['park','garden','nature_reserve'].includes(type)) return 'parco';
+    if (cls === 'historic' || (cls === 'tourism' && ['attraction','artwork','castle','monument'].includes(type))) return 'monumento';
+    return 'altro';
+  }
+
+  /* ── RENDER ── */
+  let dbPlaces = [];
+
+  async function loadPlaces() {
+    const r = await fetch('/api/places');
+    dbPlaces = await r.json();
+    render();
+  }
+
+  function render() {
+    // clear user events from grid
+    document.querySelectorAll('.cal-event.user').forEach(e => e.remove());
+    document.querySelectorAll('.ad-event.user').forEach(e => e.remove());
+    document.querySelectorAll('.wish-card').forEach(e => e.remove());
+
+    // render fixed events
+    FIXED.forEach(e => renderEvent(e, true));
+    // render db places
+    dbPlaces.forEach(p => renderEvent({ ...p, fixed: false }, false));
+
+    // wishlist
+    const wl = dbPlaces.filter(p => p.is_wishlist);
+    const ws = document.getElementById('wishlist-section');
+    ws.className = 'wishlist-section' + (wl.length ? ' visible' : '');
+    const wg = document.getElementById('wish-grid');
+    wl.forEach(p => {
+      const c = document.createElement('div');
+      c.className = 'wish-card';
+      c.style.borderTopColor = CAT_COLOR[p.category] || CAT_COLOR.altro;
+      c.innerHTML = `
+        <button class="wish-del" onclick="deletePlace('${p.id}')">✕</button>
+        <span class="wish-emoji">${CAT_EMOJI[p.category]||'📍'}</span>
+        <div class="wish-name">${p.name}</div>
+        <div class="wish-addr">${p.address || CAT_LABEL[p.category] || ''}</div>`;
+      wg.appendChild(c);
+    });
+  }
+
+  function renderEvent(ev, isFixed) {
+    const color = CAT_COLOR[ev.category] || CAT_COLOR.altro;
+
+    if (ev.allDay || (!ev.start_time && ev.date)) {
+      const adCol = document.getElementById('ad-' + ev.date);
+      if (!adCol) return;
+      const el = document.createElement('div');
+      el.className = 'ad-event' + (isFixed ? '' : ' user');
+      el.style.background = color;
+      el.textContent = (CAT_EMOJI[ev.category]||'') + ' ' + ev.name;
+      if (!isFixed) el.onclick = () => { if (confirm('Rimuovere "' + ev.name + '"?')) deletePlace(ev.id); };
+      adCol.appendChild(el);
+      return;
+    }
+
+    if (!ev.start_time || !ev.date) return;
+
+    const col = document.getElementById('dc-' + ev.date);
+    if (!col) return;
+
+    const top = timeToY(ev.start_time);
+    let height = 40;
+    if (ev.end_time) {
+      height = Math.max(timeToY(ev.end_time) - top, 28);
+    }
+
+    const el = document.createElement('div');
+    el.className = 'cal-event' + (isFixed ? '' : ' user');
+    el.style.cssText = `top:${top}px; height:${height}px; background:${color};`;
+    el.innerHTML = `
+      <div class="ev-name">${ev.name}</div>
+      <div class="ev-time">${ev.start_time}${ev.end_time ? ' – '+ev.end_time : ''}</div>
+      ${!isFixed ? `<button class="ev-del" onclick="event.stopPropagation();deletePlace('${ev.id}')">✕</button>` : ''}`;
+    col.appendChild(el);
+  }
+
+  async function deletePlace(id) {
+    await fetch('/api/places/' + id, { method: 'DELETE' });
+    toast('Posto rimosso');
+  }
+
+  /* ── SSE ── */
+  function connectSSE() {
+    const es = new EventSource('/api/stream');
+    es.onmessage = e => { if (e.data === 'update') loadPlaces(); };
+    es.onerror   = () => setTimeout(connectSSE, 3000);
+  }
+
+  /* ── SEARCH ── */
+  let selectedPlace = null;
+  let searchTimer;
+
+  document.getElementById('search-q').addEventListener('input', function() {
+    clearTimeout(searchTimer);
+    const q = this.value.trim();
+    if (q.length < 3) { closeResults(); return; }
+    searchTimer = setTimeout(() => searchNominatim(q), 500);
+  });
+
+  async function searchNominatim(q) {
+    const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q+', Parigi')}&format=json&limit=6&addressdetails=1&accept-language=it`;
+    const res = document.getElementById('search-results');
+    res.innerHTML = '';
+    try {
+      const data = await fetch(url, { headers: {'Accept-Language':'it'} }).then(r=>r.json());
+      if (!data.length) {
+        res.innerHTML = '<div class="search-empty">Nessun risultato trovato</div>';
+      } else {
+        data.forEach(item => {
+          const el = document.createElement('div');
+          el.className = 'search-result';
+          const name = item.namedetails?.name || item.name || item.display_name.split(',')[0];
+          const addr = item.display_name.split(',').slice(1,3).join(',').trim();
+          el.innerHTML = `<div class="sr-name">${name}</div><div class="sr-addr">${addr}</div>`;
+          el.onclick = () => selectPlace(item, name, addr);
+          res.appendChild(el);
+        });
+      }
+      res.classList.add('open');
+    } catch(_) {
+      res.innerHTML = '<div class="search-empty">Errore di rete, riprova</div>';
+      res.classList.add('open');
+    }
+  }
+
+  function selectPlace(item, name, addr) {
+    selectedPlace = {
+      name, addr,
+      lat: parseFloat(item.lat),
+      lng: parseFloat(item.lon),
+      category: detectCat(item.class, item.type),
+    };
+    closeResults();
+    document.getElementById('search-q').value = name;
+
+    document.getElementById('pl-name').textContent = name;
+    document.getElementById('pl-addr').textContent = addr;
+
+    const gmUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(name+', Parigi')}`;
+    document.getElementById('pl-gmaps').href = gmUrl;
+
+    const lat = selectedPlace.lat, lng = selectedPlace.lng;
+    const bbox = [lng-.01, lat-.008, lng+.01, lat+.008].join(',');
+    document.getElementById('pl-map').src =
+      `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${lat},${lng}`;
+
+    document.getElementById('f-cat').value = selectedPlace.category;
+    document.getElementById('iti-form').classList.remove('open');
+
+    document.getElementById('place-preview').classList.add('open');
+  }
+
+  function closeResults() {
+    document.getElementById('search-results').classList.remove('open');
+    document.getElementById('search-results').innerHTML = '';
+  }
+
+  /* ── ADD PLACE ── */
+  function showItiForm() {
+    document.getElementById('iti-form').classList.toggle('open');
+  }
+
+  async function confirmIti() {
+    if (!selectedPlace) return;
+    const body = {
+      id: 'u' + Date.now(),
+      name: selectedPlace.name,
+      address: selectedPlace.addr,
+      category: document.getElementById('f-cat').value,
+      note: document.getElementById('f-note').value,
+      date: document.getElementById('f-date').value,
+      start_time: document.getElementById('f-start').value || null,
+      end_time: document.getElementById('f-end').value || null,
+      lat: selectedPlace.lat,
+      lng: selectedPlace.lng,
+      is_wishlist: 0,
+    };
+    await fetch('/api/places', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
+    toast('✓ Aggiunto al calendario!');
+    closeModal();
+  }
+
+  async function addWishlist() {
+    if (!selectedPlace) return;
+    const body = {
+      id: 'u' + Date.now(),
+      name: selectedPlace.name,
+      address: selectedPlace.addr,
+      category: selectedPlace.category,
+      lat: selectedPlace.lat,
+      lng: selectedPlace.lng,
+      is_wishlist: 1,
+    };
+    await fetch('/api/places', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
+    toast('✓ Aggiunto alla wishlist!');
+    closeModal();
+  }
+
+  /* ── MODAL ── */
+  function openModal() {
+    const ov = document.getElementById('modal-overlay');
+    ov.classList.add('open');
+    requestAnimationFrame(() => ov.classList.add('shown'));
+    document.getElementById('search-q').focus();
+    document.getElementById('place-preview').classList.remove('open');
+    document.getElementById('iti-form').classList.remove('open');
+    document.getElementById('search-q').value = '';
+    selectedPlace = null;
+  }
+  function closeModal() {
+    const ov = document.getElementById('modal-overlay');
+    ov.classList.remove('shown');
+    setTimeout(() => ov.classList.remove('open'), 200);
+  }
+  document.getElementById('fab-btn').onclick = openModal;
+  document.getElementById('modal-overlay').onclick = closeModal;
+  document.getElementById('modal-close').onclick = closeModal;
+  document.getElementById('modal').onclick = e => e.stopPropagation();
+
+  /* ── TOAST ── */
+  function toast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(el._t);
+    el._t = setTimeout(() => el.classList.remove('show'), 2800);
+  }
+
+  /* ── INIT ── */
+  loadPlaces();
+  connectSSE();
+</script>
+</body>
+</html>
