@@ -671,15 +671,7 @@
   const CAT_LABEL = { museo:'Museo', ristorante:'Ristorante', monumento:'Monumento', shopping:'Shopping', parco:'Parco', altro:'Altro' };
 
   /* ── AUTH ── */
-  let SECRET = localStorage.getItem('paris-secret');
-
-  function authHeaders(extra) {
-    return { 'X-Secret': SECRET || '', ...extra };
-  }
-
   function showAuthScreen() {
-    localStorage.removeItem('paris-secret');
-    SECRET = null;
     document.getElementById('auth-screen').style.display = 'flex';
   }
 
@@ -689,10 +681,12 @@
     if (!code) return;
     errEl.textContent = '';
     try {
-      const r = await fetch('/api/ping', { headers: { 'X-Secret': code } });
+      const r = await fetch('/api/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ secret: code }),
+      });
       if (r.ok) {
-        SECRET = code;
-        localStorage.setItem('paris-secret', code);
         document.getElementById('auth-screen').style.display = 'none';
         loadPlaces();
         connectSSE();
@@ -752,7 +746,7 @@
   let dbPlaces = [];
 
   async function loadPlaces() {
-    const r = await fetch('/api/places', { headers: authHeaders() });
+    const r = await fetch('/api/places');
     if (r.status === 401) { showAuthScreen(); return; }
     dbPlaces = await r.json();
     render();
@@ -853,10 +847,7 @@
   }
 
   async function deletePlace(id) {
-    await fetch('/api/places/' + encodeURIComponent(id), {
-      method: 'DELETE',
-      headers: authHeaders(),
-    });
+    await fetch('/api/places/' + encodeURIComponent(id), { method: 'DELETE' });
     toast('Posto rimosso');
   }
 
@@ -864,7 +855,7 @@
   let sseConn = null;
   function connectSSE() {
     if (sseConn) sseConn.close();
-    sseConn = new EventSource('/api/stream?secret=' + encodeURIComponent(SECRET || ''));
+    sseConn = new EventSource('/api/stream'); // cookie inviato automaticamente
     sseConn.onmessage = e => { if (e.data === 'update') loadPlaces(); };
     sseConn.onerror   = () => setTimeout(connectSSE, 3000);
   }
@@ -939,7 +930,7 @@
     if (!selectedPlace) return;
     await fetch('/api/places', {
       method: 'POST',
-      headers: authHeaders({ 'Content-Type': 'application/json' }),
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         id: 'u' + Date.now(), name: selectedPlace.name, address: selectedPlace.addr,
         category: document.getElementById('f-cat').value,
@@ -958,7 +949,7 @@
     if (!selectedPlace) return;
     await fetch('/api/places', {
       method: 'POST',
-      headers: authHeaders({ 'Content-Type': 'application/json' }),
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         id: 'u' + Date.now(), name: selectedPlace.name, address: selectedPlace.addr,
         category: selectedPlace.category, lat: selectedPlace.lat, lng: selectedPlace.lng, is_wishlist: 1,
@@ -999,11 +990,16 @@
   }
 
   /* ── INIT ── */
-  if (SECRET) {
-    document.getElementById('auth-screen').style.display = 'none';
-    loadPlaces();
-    connectSSE();
-  }
+  (async function init() {
+    const r = await fetch('/api/places');
+    if (r.status !== 401) {
+      document.getElementById('auth-screen').style.display = 'none';
+      dbPlaces = await r.json();
+      render();
+      connectSSE();
+    }
+    // else: auth-screen rimane visibile (è lo stato default)
+  })();
 </script>
 </body>
 </html>

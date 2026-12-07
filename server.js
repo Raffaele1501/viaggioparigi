@@ -14,7 +14,7 @@ if (!SECRET) {
   if (fs.existsSync(secretFile)) {
     SECRET = fs.readFileSync(secretFile, 'utf8').trim();
   } else {
-    SECRET = crypto.randomBytes(3).toString('hex'); // 6 hex chars
+    SECRET = crypto.randomBytes(3).toString('hex');
     fs.writeFileSync(secretFile, SECRET, { mode: 0o600 });
   }
 }
@@ -49,9 +49,19 @@ const clients = new Set();
 app.use(express.json({ limit: '20kb' }));
 app.use(express.static(path.join(__dirname, 'public')));
 
+// ── COOKIE HELPER ────────────────────────────────────────
+function getCookie(req, name) {
+  for (const part of (req.headers.cookie || '').split(';')) {
+    const [k, ...v] = part.trim().split('=');
+    if (k.trim() === name) return decodeURIComponent(v.join('=').trim());
+  }
+  return null;
+}
+
 // ── AUTH ─────────────────────────────────────────────────
 function requireSecret(req, res, next) {
-  const token = req.headers['x-secret'] || req.query.secret;
+  // Cookie is the primary mechanism; X-Secret header kept for curl/testing
+  const token = getCookie(req, 'session') || req.headers['x-secret'];
   if (token !== SECRET) return res.status(401).json({ error: 'Non autorizzato' });
   next();
 }
@@ -78,7 +88,22 @@ function validatePlace(p) {
 }
 
 // ── ROUTES ───────────────────────────────────────────────
-app.get('/api/ping', requireSecret, (_req, res) => res.json({ ok: true }));
+app.post('/api/login', (req, res) => {
+  const { secret } = req.body;
+  if (secret !== SECRET) return res.status(401).json({ error: 'Codice non corretto' });
+  res.cookie('session', SECRET, {
+    httpOnly: true,
+    sameSite: 'strict',
+    path: '/',
+    // secure: true  ← enable when serving over HTTPS
+  });
+  res.json({ ok: true });
+});
+
+app.post('/api/logout', (_req, res) => {
+  res.clearCookie('session', { path: '/' });
+  res.json({ ok: true });
+});
 
 app.get('/api/stream', requireSecret, (req, res) => {
   res.writeHead(200, {
@@ -103,7 +128,6 @@ app.post('/api/places', requireSecret, (req, res) => {
   const p   = req.body;
   const err = validatePlace(p);
   if (err) return res.status(400).json({ error: err });
-
   db.prepare(`
     INSERT OR REPLACE INTO places
       (id, name, address, category, note, date, start_time, end_time, lat, lng, is_wishlist)
