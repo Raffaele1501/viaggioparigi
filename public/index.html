@@ -475,9 +475,56 @@
       .cal-outer { margin: 12px 8px 0; overflow-x: auto; }
       .cal-heads, .cal-allday, .cal-body { min-width: 520px; }
     }
+
+    /* ── AUTH SCREEN ── */
+    .auth-screen {
+      position: fixed; inset: 0;
+      background: var(--navy);
+      z-index: 200;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .auth-card {
+      background: white; border-radius: 20px;
+      padding: 40px 36px; text-align: center;
+      width: min(360px, calc(100vw - 32px));
+      box-shadow: 0 20px 60px rgba(0,0,0,.4);
+    }
+    .auth-tower { font-size: 3rem; margin-bottom: 12px; }
+    .auth-title { font-family: 'Playfair Display', serif; font-size: 1.5rem; color: var(--navy); margin-bottom: 6px; }
+    .auth-sub { font-size: .88rem; color: var(--muted); margin-bottom: 24px; }
+    .auth-input {
+      width: 100%; padding: 12px 16px;
+      border: 2px solid var(--border); border-radius: 10px;
+      font-family: 'Inter', sans-serif; font-size: 1.1rem;
+      letter-spacing: 3px; text-align: center;
+      outline: none; color: var(--navy); background: var(--cream);
+      transition: border-color .15s; margin-bottom: 12px;
+    }
+    .auth-input:focus { border-color: var(--gold); background: white; }
+    .auth-btn {
+      width: 100%; padding: 12px;
+      background: var(--navy); color: white; border: none;
+      border-radius: 10px; font-family: 'Inter', sans-serif;
+      font-size: .95rem; font-weight: 600;
+      cursor: pointer; transition: background .15s;
+    }
+    .auth-btn:hover { background: #2d2d4e; }
+    .auth-err { font-size: .82rem; color: #ef4444; margin-top: 10px; min-height: 20px; }
   </style>
 </head>
 <body>
+
+<div class="auth-screen" id="auth-screen">
+  <div class="auth-card">
+    <div class="auth-tower">🗼</div>
+    <div class="auth-title">Parigi 2026</div>
+    <div class="auth-sub">Inserisci il codice di accesso</div>
+    <input class="auth-input" id="auth-input" type="text"
+           placeholder="codice..." maxlength="20" autocomplete="off">
+    <button class="auth-btn" id="auth-btn">Entra</button>
+    <div class="auth-err" id="auth-err"></div>
+  </div>
+</div>
 
 <header class="site-header">
   <h1>🗼 Parigi <span>· Dic 2026</span></h1>
@@ -608,55 +655,68 @@
 
 <script>
   /* ── CONSTANTS ── */
-  const START_H  = 8;
-  const END_H    = 22;
-  const PX_H     = 72;
-  const PX_M     = PX_H / 60;
-  const TOTAL_H  = (END_H - START_H) * PX_H;
-
-  const DAYS = ['2026-12-18','2026-12-19','2026-12-20','2026-12-21'];
+  const START_H = 8, END_H = 22, PX_H = 72;
+  const PX_M    = PX_H / 60;
+  const TOTAL_H = (END_H - START_H) * PX_H;
+  const DAYS    = ['2026-12-18','2026-12-19','2026-12-20','2026-12-21'];
 
   const FIXED = [
-    {
-      id: '_flight', name: 'Arrivo a Parigi ✈️',
-      date: '2026-12-18', start_time: '14:20', end_time: '15:00',
-      category: 'altro', note: 'Roma 12:05 → Parigi 14:20', fixed: true,
-    },
-    {
-      id: '_louvre', name: 'Museo del Louvre',
-      date: '2026-12-19', start_time: '10:30', end_time: '12:30',
-      category: 'museo', note: '', fixed: true,
-    },
-    {
-      id: '_disney', name: 'Disneyland Paris 🎡',
-      date: '2026-12-20', start_time: null, end_time: null, allDay: true,
-      category: 'parco', note: 'Giornata intera', fixed: true,
-    },
+    { id:'_flight', name:'Arrivo a Parigi ✈️', date:'2026-12-18', start_time:'14:20', end_time:'15:00', category:'altro',  note:'Roma 12:05 → Parigi 14:20', fixed:true },
+    { id:'_louvre', name:'Museo del Louvre',    date:'2026-12-19', start_time:'10:30', end_time:'12:30', category:'museo',   note:'',                          fixed:true },
+    { id:'_disney', name:'Disneyland Paris 🎡', date:'2026-12-20', start_time:null,    end_time:null,    category:'parco',   note:'Giornata intera', allDay:true, fixed:true },
   ];
 
-  const CAT_COLOR = {
-    museo:'#3b82f6', ristorante:'#f97316', monumento:'#c9a84c',
-    shopping:'#ec4899', parco:'#22c55e', altro:'#8b5cf6',
-  };
-  const CAT_EMOJI = {
-    museo:'🖼️', ristorante:'🍽️', monumento:'🏛️',
-    shopping:'🛍️', parco:'🌿', altro:'📍',
-  };
-  const CAT_LABEL = {
-    museo:'Museo', ristorante:'Ristorante', monumento:'Monumento',
-    shopping:'Shopping', parco:'Parco', altro:'Altro',
-  };
+  const CAT_COLOR = { museo:'#3b82f6', ristorante:'#f97316', monumento:'#c9a84c', shopping:'#ec4899', parco:'#22c55e', altro:'#8b5cf6' };
+  const CAT_EMOJI = { museo:'🖼️', ristorante:'🍽️', monumento:'🏛️', shopping:'🛍️', parco:'🌿', altro:'📍' };
+  const CAT_LABEL = { museo:'Museo', ristorante:'Ristorante', monumento:'Monumento', shopping:'Shopping', parco:'Parco', altro:'Altro' };
+
+  /* ── AUTH ── */
+  let SECRET = localStorage.getItem('paris-secret');
+
+  function authHeaders(extra) {
+    return { 'X-Secret': SECRET || '', ...extra };
+  }
+
+  function showAuthScreen() {
+    localStorage.removeItem('paris-secret');
+    SECRET = null;
+    document.getElementById('auth-screen').style.display = 'flex';
+  }
+
+  async function submitAuth() {
+    const code  = document.getElementById('auth-input').value.trim();
+    const errEl = document.getElementById('auth-err');
+    if (!code) return;
+    errEl.textContent = '';
+    try {
+      const r = await fetch('/api/ping', { headers: { 'X-Secret': code } });
+      if (r.ok) {
+        SECRET = code;
+        localStorage.setItem('paris-secret', code);
+        document.getElementById('auth-screen').style.display = 'none';
+        loadPlaces();
+        connectSSE();
+      } else {
+        errEl.textContent = 'Codice non corretto, riprova.';
+      }
+    } catch(_) {
+      errEl.textContent = 'Errore di connessione.';
+    }
+  }
+
+  document.getElementById('auth-btn').onclick = submitAuth;
+  document.getElementById('auth-input').addEventListener('keydown', e => { if (e.key === 'Enter') submitAuth(); });
 
   /* ── BUILD GRID ── */
   (function buildGrid() {
-    const timeCol = document.getElementById('time-col');
-    timeCol.style.height = TOTAL_H + 'px';
+    const tc = document.getElementById('time-col');
+    tc.style.height = TOTAL_H + 'px';
     for (let h = START_H; h <= END_H; h++) {
       const lbl = document.createElement('div');
       lbl.className = 'time-label';
       lbl.style.top = ((h - START_H) * PX_H) + 'px';
       lbl.textContent = String(h).padStart(2,'0') + ':00';
-      timeCol.appendChild(lbl);
+      tc.appendChild(lbl);
     }
     DAYS.forEach(d => {
       const col = document.getElementById('dc-' + d);
@@ -680,10 +740,10 @@
     return ((h - START_H) * 60 + m) * PX_M;
   }
   function detectCat(cls, type) {
-    if (cls === 'tourism' && type === 'museum') return 'museo';
-    if (cls === 'amenity' && ['restaurant','cafe','bar','fast_food','pub'].includes(type)) return 'ristorante';
-    if (cls === 'shop' || type === 'mall') return 'shopping';
-    if (cls === 'leisure' && ['park','garden','nature_reserve'].includes(type)) return 'parco';
+    if (cls === 'tourism'  && type === 'museum') return 'museo';
+    if (cls === 'amenity'  && ['restaurant','cafe','bar','fast_food','pub'].includes(type)) return 'ristorante';
+    if (cls === 'shop'     || type === 'mall') return 'shopping';
+    if (cls === 'leisure'  && ['park','garden','nature_reserve'].includes(type)) return 'parco';
     if (cls === 'historic' || (cls === 'tourism' && ['attraction','artwork','castle','monument'].includes(type))) return 'monumento';
     return 'altro';
   }
@@ -692,42 +752,55 @@
   let dbPlaces = [];
 
   async function loadPlaces() {
-    const r = await fetch('/api/places');
+    const r = await fetch('/api/places', { headers: authHeaders() });
+    if (r.status === 401) { showAuthScreen(); return; }
     dbPlaces = await r.json();
     render();
   }
 
   function render() {
-    // clear user events from grid
-    document.querySelectorAll('.cal-event.user').forEach(e => e.remove());
-    document.querySelectorAll('.ad-event.user').forEach(e => e.remove());
-    document.querySelectorAll('.wish-card').forEach(e => e.remove());
+    document.querySelectorAll('.cal-event.user, .ad-event.user, .wish-card').forEach(e => e.remove());
 
-    // render fixed events
     FIXED.forEach(e => renderEvent(e, true));
-    // render db places
     dbPlaces.forEach(p => renderEvent({ ...p, fixed: false }, false));
 
-    // wishlist
     const wl = dbPlaces.filter(p => p.is_wishlist);
-    const ws = document.getElementById('wishlist-section');
-    ws.className = 'wishlist-section' + (wl.length ? ' visible' : '');
+    document.getElementById('wishlist-section').className = 'wishlist-section' + (wl.length ? ' visible' : '');
     const wg = document.getElementById('wish-grid');
     wl.forEach(p => {
       const c = document.createElement('div');
       c.className = 'wish-card';
       c.style.borderTopColor = CAT_COLOR[p.category] || CAT_COLOR.altro;
-      c.innerHTML = `
-        <button class="wish-del" onclick="deletePlace('${p.id}')">✕</button>
-        <span class="wish-emoji">${CAT_EMOJI[p.category]||'📍'}</span>
-        <div class="wish-name">${p.name}</div>
-        <div class="wish-addr">${p.address || CAT_LABEL[p.category] || ''}</div>`;
+
+      const del = document.createElement('button');
+      del.className = 'wish-del';
+      del.textContent = '✕';
+      del.dataset.id = String(p.id);
+      del.addEventListener('click', () => deletePlace(del.dataset.id));
+      c.appendChild(del);
+
+      const em = document.createElement('span');
+      em.className = 'wish-emoji';
+      em.textContent = CAT_EMOJI[p.category] || '📍';
+      c.appendChild(em);
+
+      const nm = document.createElement('div');
+      nm.className = 'wish-name';
+      nm.textContent = p.name;
+      c.appendChild(nm);
+
+      const ad = document.createElement('div');
+      ad.className = 'wish-addr';
+      ad.textContent = p.address || CAT_LABEL[p.category] || '';
+      c.appendChild(ad);
+
       wg.appendChild(c);
     });
   }
 
   function renderEvent(ev, isFixed) {
     const color = CAT_COLOR[ev.category] || CAT_COLOR.altro;
+    const id    = String(ev.id);
 
     if (ev.allDay || (!ev.start_time && ev.date)) {
       const adCol = document.getElementById('ad-' + ev.date);
@@ -735,48 +808,69 @@
       const el = document.createElement('div');
       el.className = 'ad-event' + (isFixed ? '' : ' user');
       el.style.background = color;
-      el.textContent = (CAT_EMOJI[ev.category]||'') + ' ' + ev.name;
-      if (!isFixed) el.onclick = () => { if (confirm('Rimuovere "' + ev.name + '"?')) deletePlace(ev.id); };
+      el.textContent = (CAT_EMOJI[ev.category] || '') + ' ' + ev.name;
+      if (!isFixed) {
+        el.dataset.id = id;
+        el.addEventListener('click', function() {
+          if (confirm('Rimuovere questo posto?')) deletePlace(this.dataset.id);
+        });
+      }
       adCol.appendChild(el);
       return;
     }
 
     if (!ev.start_time || !ev.date) return;
-
     const col = document.getElementById('dc-' + ev.date);
     if (!col) return;
 
-    const top = timeToY(ev.start_time);
-    let height = 40;
-    if (ev.end_time) {
-      height = Math.max(timeToY(ev.end_time) - top, 28);
-    }
+    const top    = timeToY(ev.start_time);
+    const height = ev.end_time ? Math.max(timeToY(ev.end_time) - top, 28) : 40;
 
     const el = document.createElement('div');
     el.className = 'cal-event' + (isFixed ? '' : ' user');
     el.style.cssText = `top:${top}px; height:${height}px; background:${color};`;
-    el.innerHTML = `
-      <div class="ev-name">${ev.name}</div>
-      <div class="ev-time">${ev.start_time}${ev.end_time ? ' – '+ev.end_time : ''}</div>
-      ${!isFixed ? `<button class="ev-del" onclick="event.stopPropagation();deletePlace('${ev.id}')">✕</button>` : ''}`;
+
+    const nd = document.createElement('div');
+    nd.className = 'ev-name';
+    nd.textContent = ev.name;
+    el.appendChild(nd);
+
+    const td = document.createElement('div');
+    td.className = 'ev-time';
+    td.textContent = ev.start_time + (ev.end_time ? ' – ' + ev.end_time : '');
+    el.appendChild(td);
+
+    if (!isFixed) {
+      const btn = document.createElement('button');
+      btn.className = 'ev-del';
+      btn.textContent = '✕';
+      btn.dataset.id = id;
+      btn.addEventListener('click', e => { e.stopPropagation(); deletePlace(btn.dataset.id); });
+      el.appendChild(btn);
+    }
+
     col.appendChild(el);
   }
 
   async function deletePlace(id) {
-    await fetch('/api/places/' + id, { method: 'DELETE' });
+    await fetch('/api/places/' + encodeURIComponent(id), {
+      method: 'DELETE',
+      headers: authHeaders(),
+    });
     toast('Posto rimosso');
   }
 
   /* ── SSE ── */
+  let sseConn = null;
   function connectSSE() {
-    const es = new EventSource('/api/stream');
-    es.onmessage = e => { if (e.data === 'update') loadPlaces(); };
-    es.onerror   = () => setTimeout(connectSSE, 3000);
+    if (sseConn) sseConn.close();
+    sseConn = new EventSource('/api/stream?secret=' + encodeURIComponent(SECRET || ''));
+    sseConn.onmessage = e => { if (e.data === 'update') loadPlaces(); };
+    sseConn.onerror   = () => setTimeout(connectSSE, 3000);
   }
 
   /* ── SEARCH ── */
-  let selectedPlace = null;
-  let searchTimer;
+  let selectedPlace = null, searchTimer;
 
   document.getElementById('search-q').addEventListener('input', function() {
     clearTimeout(searchTimer);
@@ -786,55 +880,50 @@
   });
 
   async function searchNominatim(q) {
-    const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q+', Parigi')}&format=json&limit=6&addressdetails=1&accept-language=it`;
+    const url = 'https://nominatim.openstreetmap.org/search?q=' + encodeURIComponent(q + ', Parigi') + '&format=json&limit=6&addressdetails=1';
     const res = document.getElementById('search-results');
     res.innerHTML = '';
     try {
-      const data = await fetch(url, { headers: {'Accept-Language':'it'} }).then(r=>r.json());
+      const data = await fetch(url, { headers: {'Accept-Language':'it'} }).then(r => r.json());
       if (!data.length) {
-        res.innerHTML = '<div class="search-empty">Nessun risultato trovato</div>';
+        const empty = document.createElement('div');
+        empty.className = 'search-empty';
+        empty.textContent = 'Nessun risultato trovato';
+        res.appendChild(empty);
       } else {
         data.forEach(item => {
+          const name = item.name || item.display_name.split(',')[0];
+          const addr = item.display_name.split(',').slice(1,3).join(',').trim();
           const el = document.createElement('div');
           el.className = 'search-result';
-          const name = item.namedetails?.name || item.name || item.display_name.split(',')[0];
-          const addr = item.display_name.split(',').slice(1,3).join(',').trim();
-          el.innerHTML = `<div class="sr-name">${name}</div><div class="sr-addr">${addr}</div>`;
-          el.onclick = () => selectPlace(item, name, addr);
+          const nm = document.createElement('div'); nm.className = 'sr-name'; nm.textContent = name; el.appendChild(nm);
+          const ad = document.createElement('div'); ad.className = 'sr-addr'; ad.textContent = addr; el.appendChild(ad);
+          el.addEventListener('click', () => selectPlace(item, name, addr));
           res.appendChild(el);
         });
       }
       res.classList.add('open');
     } catch(_) {
-      res.innerHTML = '<div class="search-empty">Errore di rete, riprova</div>';
+      const errEl = document.createElement('div');
+      errEl.className = 'search-empty';
+      errEl.textContent = 'Errore di rete, riprova';
+      res.appendChild(errEl);
       res.classList.add('open');
     }
   }
 
   function selectPlace(item, name, addr) {
-    selectedPlace = {
-      name, addr,
-      lat: parseFloat(item.lat),
-      lng: parseFloat(item.lon),
-      category: detectCat(item.class, item.type),
-    };
+    selectedPlace = { name, addr, lat: parseFloat(item.lat), lng: parseFloat(item.lon), category: detectCat(item.class, item.type) };
     closeResults();
     document.getElementById('search-q').value = name;
-
     document.getElementById('pl-name').textContent = name;
     document.getElementById('pl-addr').textContent = addr;
-
-    const gmUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(name+', Parigi')}`;
-    document.getElementById('pl-gmaps').href = gmUrl;
-
-    const lat = selectedPlace.lat, lng = selectedPlace.lng;
+    document.getElementById('pl-gmaps').href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(name + ', Parigi');
+    const { lat, lng } = selectedPlace;
     const bbox = [lng-.01, lat-.008, lng+.01, lat+.008].join(',');
-    document.getElementById('pl-map').src =
-      `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${lat},${lng}`;
-
+    document.getElementById('pl-map').src = 'https://www.openstreetmap.org/export/embed.html?bbox=' + bbox + '&layer=mapnik&marker=' + lat + ',' + lng;
     document.getElementById('f-cat').value = selectedPlace.category;
     document.getElementById('iti-form').classList.remove('open');
-
     document.getElementById('place-preview').classList.add('open');
   }
 
@@ -844,42 +933,37 @@
   }
 
   /* ── ADD PLACE ── */
-  function showItiForm() {
-    document.getElementById('iti-form').classList.toggle('open');
-  }
+  function showItiForm() { document.getElementById('iti-form').classList.toggle('open'); }
 
   async function confirmIti() {
     if (!selectedPlace) return;
-    const body = {
-      id: 'u' + Date.now(),
-      name: selectedPlace.name,
-      address: selectedPlace.addr,
-      category: document.getElementById('f-cat').value,
-      note: document.getElementById('f-note').value,
-      date: document.getElementById('f-date').value,
-      start_time: document.getElementById('f-start').value || null,
-      end_time: document.getElementById('f-end').value || null,
-      lat: selectedPlace.lat,
-      lng: selectedPlace.lng,
-      is_wishlist: 0,
-    };
-    await fetch('/api/places', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
+    await fetch('/api/places', {
+      method: 'POST',
+      headers: authHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({
+        id: 'u' + Date.now(), name: selectedPlace.name, address: selectedPlace.addr,
+        category: document.getElementById('f-cat').value,
+        note:     document.getElementById('f-note').value,
+        date:     document.getElementById('f-date').value,
+        start_time: document.getElementById('f-start').value || null,
+        end_time:   document.getElementById('f-end').value   || null,
+        lat: selectedPlace.lat, lng: selectedPlace.lng, is_wishlist: 0,
+      }),
+    });
     toast('✓ Aggiunto al calendario!');
     closeModal();
   }
 
   async function addWishlist() {
     if (!selectedPlace) return;
-    const body = {
-      id: 'u' + Date.now(),
-      name: selectedPlace.name,
-      address: selectedPlace.addr,
-      category: selectedPlace.category,
-      lat: selectedPlace.lat,
-      lng: selectedPlace.lng,
-      is_wishlist: 1,
-    };
-    await fetch('/api/places', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) });
+    await fetch('/api/places', {
+      method: 'POST',
+      headers: authHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({
+        id: 'u' + Date.now(), name: selectedPlace.name, address: selectedPlace.addr,
+        category: selectedPlace.category, lat: selectedPlace.lat, lng: selectedPlace.lng, is_wishlist: 1,
+      }),
+    });
     toast('✓ Aggiunto alla wishlist!');
     closeModal();
   }
@@ -915,8 +999,11 @@
   }
 
   /* ── INIT ── */
-  loadPlaces();
-  connectSSE();
+  if (SECRET) {
+    document.getElementById('auth-screen').style.display = 'none';
+    loadPlaces();
+    connectSSE();
+  }
 </script>
 </body>
 </html>

@@ -2,3 +2,4 @@ node_modules/
 parigi.db
 *.db-journal
 .env
+.secret
